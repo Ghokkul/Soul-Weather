@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soul Weather Station</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --sky1: #0a0e1a;
+    --sky2: #111827;
+    --cloud: #1e2d4a;
+    --accent: #7eb8f7;
+    --accent2: #f7a97e;
+    --accent3: #a78bf7;
+    --gold: #f5d98b;
+    --fog: rgba(126,184,247,0.07);
+    --card: rgba(20,32,56,0.7);
+    --text: #e8edf5;
+    --muted: #7a90b0;
+    --serif: 'DM Serif Display', serif;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--sky1);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── STARS ── */
+  #stars {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  }
+
+  /* ── HERO ── */
+  .hero {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 3rem 1.5rem 2rem;
+    text-align: center;
+  }
+
+  .station-badge {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.35em;
+    color: var(--muted);
+    text-transform: uppercase;
+    border: 1px solid rgba(126,184,247,0.18);
+    padding: 0.45rem 1.1rem;
+    border-radius: 100px;
+    margin-bottom: 2.2rem;
+    background: rgba(126,184,247,0.05);
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(2.8rem, 8vw, 6.5rem);
+    line-height: 1.02;
+    color: var(--text);
+    margin-bottom: 0.4rem;
+    font-weight: 400;
+  }
+
+  h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .subtitle {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    margin-bottom: 3.5rem;
+    max-width: 400px;
+  }
+
+  /* ── INPUT AREA ── */
+  .input-wrap {
+    width: 100%; max-width: 620px;
+    position: relative;
+  }
+
+  textarea {
+    width: 100%;
+    background: var(--card);
+    border: 1px solid rgba(126,184,247,0.22);
+    border-radius: 18px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.95rem;
+    line-height: 1.65;
+    padding: 1.3rem 1.5rem 4.5rem;
+    resize: none;
+    outline: none;
+    transition: border-color 0.25s;
+    min-height: 140px;
+    letter-spacing: 0.01em;
+    backdrop-filter: blur(12px);
+  }
+  textarea::placeholder { color: rgba(122,144,176,0.55); }
+  textarea:focus { border-color: rgba(126,184,247,0.5); }
+
+  .char-count {
+    position: absolute; bottom: 5.8rem; right: 1.4rem;
+    font-size: 0.7rem; color: var(--muted); font-family: var(--mono);
+  }
+
+  .btn-row {
+    display: flex; gap: 0.8rem; margin-top: 1rem;
+    justify-content: flex-end;
+  }
+
+  .btn-cast {
+    font-family: var(--sans);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    background: linear-gradient(135deg, #7eb8f7 0%, #a78bf7 100%);
+    color: #06101f;
+    border: none;
+    border-radius: 100px;
+    padding: 0.75rem 2rem;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+  }
+  .btn-cast:hover { opacity: 0.88; transform: translateY(-1px); }
+  .btn-cast:active { transform: translateY(0); }
+  .btn-cast:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-clear {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid rgba(122,144,176,0.25);
+    border-radius: 100px;
+    padding: 0.75rem 1.4rem;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-clear:hover { border-color: rgba(122,144,176,0.5); color: var(--text); }
+
+  /* ── LOADING ── */
+  .loading {
+    display: none;
+    flex-direction: column; align-items: center; gap: 1rem;
+    margin-top: 3rem;
+    font-family: var(--mono); font-size: 0.78rem; color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  .loading.active { display: flex; }
+
+  .radar-ring {
+    width: 56px; height: 56px;
+    border: 1.5px solid rgba(126,184,247,0.2);
+    border-radius: 50%;
+    position: relative;
+    animation: radarSpin 1.8s linear infinite;
+  }
+  .radar-ring::after {
+    content: '';
+    position: absolute; top: 50%; left: 50%;
+    width: 50%; height: 1.5px;
+    background: linear-gradient(90deg, transparent, var(--accent));
+    transform-origin: left center;
+    transform: rotate(0deg);
+  }
+  @keyframes radarSpin { to { transform: rotate(360deg); } }
+
+  /* ── REPORT CARD ── */
+  .report {
+    display: none;
+    width: 100%; max-width: 680px;
+    margin-top: 2.5rem;
+    background: var(--card);
+    border: 1px solid rgba(126,184,247,0.18);
+    border-radius: 24px;
+    padding: 2.2rem 2.5rem;
+    backdrop-filter: blur(16px);
+    animation: fadeUp 0.5s ease both;
+    text-align: left;
+  }
+  .report.visible { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .report-header {
+    display: flex; align-items: flex-start;
+    justify-content: space-between; gap: 1rem;
+    margin-bottom: 1.8rem;
+    flex-wrap: wrap;
+  }
+
+  .report-location {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.3em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.35rem;
+  }
+
+  .report-condition {
+    font-family: var(--serif);
+    font-size: 2rem;
+    line-height: 1.1;
+    color: var(--text);
+  }
+
+  .big-icon {
+    font-size: 3.2rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1.8rem;
+  }
+
+  .metric {
+    background: rgba(126,184,247,0.05);
+    border: 1px solid rgba(126,184,247,0.1);
+    border-radius: 14px;
+    padding: 0.9rem 1rem;
+  }
+
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.3rem;
+  }
+
+  .metric-value {
+    font-family: var(--sans);
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .forecast-label {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.22em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.8rem;
+  }
+
+  .forecast-text {
+    font-family: var(--serif);
+    font-size: 1.12rem;
+    line-height: 1.7;
+    color: rgba(232,237,245,0.88);
+    margin-bottom: 1.6rem;
+    font-style: italic;
+  }
+
+  .advisory {
+    border-left: 2px solid var(--accent2);
+    padding-left: 1rem;
+    margin-bottom: 1.6rem;
+  }
+
+  .advisory-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.22em;
+    color: var(--accent2);
+    text-transform: uppercase;
+    margin-bottom: 0.3rem;
+  }
+
+  .advisory-text {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: rgba(232,237,245,0.75);
+    line-height: 1.6;
+  }
+
+  .outlook {
+    border-top: 1px solid rgba(126,184,247,0.1);
+    padding-top: 1.3rem;
+  }
+
+  .outlook-label {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.22em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .outlook-text {
+    font-family: var(--mono);
+    font-size: 0.83rem;
+    color: rgba(232,237,245,0.65);
+    line-height: 1.65;
+  }
+
+  .share-row {
+    display: flex; gap: 0.7rem; margin-top: 1.5rem; flex-wrap: wrap;
+  }
+
+  .btn-share {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid rgba(122,144,176,0.22);
+    border-radius: 100px;
+    padding: 0.5rem 1.1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-share:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── HISTORY ── */
+  .history-section {
+    position: relative; z-index: 1;
+    max-width: 680px;
+    margin: 0 auto 5rem;
+    padding: 0 1.5rem;
+  }
+
+  .history-heading {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.28em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+
+  .history-list {
+    display: flex; flex-direction: column; gap: 0.6rem;
+  }
+
+  .history-item {
+    background: rgba(30,45,74,0.4);
+    border: 1px solid rgba(126,184,247,0.1);
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+    display: flex; align-items: center; gap: 0.9rem;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .history-item:hover { background: rgba(30,45,74,0.7); border-color: rgba(126,184,247,0.22); }
+
+  .history-icon { font-size: 1.2rem; flex-shrink: 0; }
+
+  .history-meta { flex: 1; min-width: 0; }
+
+  .history-condition {
+    font-family: var(--serif);
+    font-size: 0.95rem;
+    color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .history-snippet {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    margin-top: 0.15rem;
+  }
+
+  .history-time {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    color: rgba(122,144,176,0.5);
+    flex-shrink: 0;
+  }
+
+  /* ── FOOTER ── */
+  footer {
+    position: relative; z-index: 1;
+    text-align: center;
+    padding: 2rem;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: rgba(122,144,176,0.35);
+    letter-spacing: 0.12em;
+  }
+
+  /* ── ERROR ── */
+  .error-msg {
+    display: none;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: #f7907e;
+    border: 1px solid rgba(247,144,126,0.25);
+    border-radius: 10px;
+    padding: 0.8rem 1rem;
+    margin-top: 1rem;
+    background: rgba(247,144,126,0.05);
+  }
+  .error-msg.visible { display: block; }
+</style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<section class="hero">
+  <div class="station-badge">Soul Weather Station · Est. Today</div>
+
+  <h1>What's the weather<br>inside <em>you</em>?</h1>
+  <p class="subtitle">Describe how you feel. Receive your personal atmospheric report.</p>
+
+  <div class="input-wrap">
+    <textarea id="moodInput" rows="4"
+      placeholder="e.g. I feel scattered and restless, like I'm waiting for something I can't name. A little hopeful underneath it all..."
+      maxlength="500"
+      oninput="updateCount()"></textarea>
+    <div class="char-count"><span id="charCount">0</span>/500</div>
+
+    <div class="btn-row">
+      <button class="btn-clear" onclick="clearAll()">Clear</button>
+      <button class="btn-cast" id="castBtn" onclick="castForecast()">Cast Forecast ↗</button>
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="radar-ring"></div>
+    <span id="loadingText">SCANNING YOUR ATMOSPHERE...</span>
+  </div>
+
+  <div class="report" id="report">
+    <div class="report-header">
+      <div>
+        <div class="report-location" id="reportLocation">INNER ATMOSPHERE · NOW</div>
+        <div class="report-condition" id="reportCondition">—</div>
+      </div>
+      <div class="big-icon" id="reportIcon">🌤</div>
+    </div>
+
+    <div class="metrics" id="reportMetrics"></div>
+
+    <div class="forecast-label">Current Conditions</div>
+    <div class="forecast-text" id="reportForecast">—</div>
+
+    <div class="advisory" id="advisoryWrap">
+      <div class="advisory-label">Weather Advisory</div>
+      <div class="advisory-text" id="reportAdvisory">—</div>
+    </div>
+
+    <div class="outlook">
+      <div class="outlook-label">Extended Outlook</div>
+      <div class="outlook-text" id="reportOutlook">—</div>
+    </div>
+
+    <div class="share-row">
+      <button class="btn-share" onclick="copyReport()">Copy Report</button>
+      <button class="btn-share" onclick="castAgain()">Cast Another</button>
+    </div>
+  </div>
+</section>
+
+<section class="history-section" id="historySection" style="display:none">
+  <div class="history-heading">Recent Forecasts</div>
+  <div class="history-list" id="historyList"></div>
+</section>
+
+<footer>SOUL WEATHER STATION · POWERED BY CLAUDE · ALL FORECASTS ARE EMOTIONALLY ACCURATE</footer>
+
+<script>
+const MESSAGES = [
+  "SCANNING YOUR ATMOSPHERE...",
+  "MEASURING EMOTIONAL BAROMETRIC PRESSURE...",
+  "CALIBRATING INNER CLOUD COVER...",
+  "PLOTTING FEELING TRAJECTORIES...",
+  "ISSUING PERSONAL WEATHER ALERT...",
+];
+
+let msgIdx = 0, msgTimer;
+let history = JSON.parse(localStorage.getItem('swsHistory') || '[]');
+
+function updateCount() {
+  const n = document.getElementById('moodInput').value.length;
+  document.getElementById('charCount').textContent = n;
+}
+
+function clearAll() {
+  document.getElementById('moodInput').value = '';
+  updateCount();
+  document.getElementById('report').classList.remove('visible');
+  document.getElementById('errorMsg').classList.remove('visible');
+}
+
+function castAgain() {
+  document.getElementById('report').classList.remove('visible');
+  document.getElementById('moodInput').focus();
+}
+
+function cycleMsg() {
+  msgIdx = (msgIdx + 1) % MESSAGES.length;
+  document.getElementById('loadingText').textContent = MESSAGES[msgIdx];
+}
+
+function showLoading(on) {
+  const el = document.getElementById('loading');
+  if (on) {
+    el.classList.add('active');
+    msgIdx = 0;
+    document.getElementById('loadingText').textContent = MESSAGES[0];
+    msgTimer = setInterval(cycleMsg, 1800);
+  } else {
+    el.classList.remove('active');
+    clearInterval(msgTimer);
+  }
+}
+
+async function castForecast() {
+  const mood = document.getElementById('moodInput').value.trim();
+  if (!mood || mood.length < 8) {
+    showError("Tell me a bit more — even a few words about how you feel.");
+    return;
+  }
+
+  document.getElementById('errorMsg').classList.remove('visible');
+  document.getElementById('report').classList.remove('visible');
+  document.getElementById('castBtn').disabled = true;
+  showLoading(true);
+
+  try {
+    const res = await fetch("/api/forecast", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mood })
+    });
+
+    const raw = await res.text();
+
+    let report;
+    try {
+      report = JSON.parse(raw.replace(/```json|```/g, "").trim());
+    } catch {
+      throw new Error("Could not parse forecast. Atmospheric interference detected.");
+    }
+
+    showLoading(false);
+    renderReport(report, mood);
+    addToHistory(report, mood);
+  } catch (err) {
+    showLoading(false);
+    showError("Could not reach the forecast tower. " + (err.message || "Please try again."));
+  }
+
+  document.getElementById('castBtn').disabled = false;
+}
+
+function renderReport(r, mood) {
+  document.getElementById('reportCondition').textContent = r.condition || "Unknown Skies";
+  document.getElementById('reportIcon').textContent = r.icon || "🌫";
+
+  const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  document.getElementById('reportLocation').textContent = `INNER ATMOSPHERE · ${ts}`;
+
+  const metrics = [
+    { label: "Emotional Temp", value: r.temperature },
+    { label: "Inner Humidity", value: r.humidity },
+    { label: "Thought Winds", value: r.wind },
+    { label: "Clarity", value: r.visibility },
+  ];
+
+  document.getElementById('reportMetrics').innerHTML = metrics.map(m =>
+    `<div class="metric">
+      <div class="metric-label">${m.label}</div>
+      <div class="metric-value">${m.value || '—'}</div>
+    </div>`
+  ).join('');
+
+  document.getElementById('reportForecast').textContent = r.forecast || "";
+  document.getElementById('reportAdvisory').textContent = r.advisory || "";
+  document.getElementById('reportOutlook').textContent = r.outlook || "";
+
+  document.getElementById('report').classList.add('visible');
+  document.getElementById('report').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function addToHistory(r, mood) {
+  const entry = {
+    condition: r.condition,
+    icon: r.icon,
+    snippet: mood.substring(0, 60),
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    report: r
+  };
+  history.unshift(entry);
+  if (history.length > 8) history = history.slice(0, 8);
+  try { localStorage.setItem('swsHistory', JSON.stringify(history)); } catch {}
+  renderHistory();
+}
+
+function renderHistory() {
+  if (!history.length) { document.getElementById('historySection').style.display = 'none'; return; }
+  document.getElementById('historySection').style.display = 'block';
+  document.getElementById('historyList').innerHTML = history.map((h, i) =>
+    `<div class="history-item" onclick="reloadHistory(${i})">
+      <div class="history-icon">${h.icon || '🌫'}</div>
+      <div class="history-meta">
+        <div class="history-condition">${h.condition}</div>
+        <div class="history-snippet">"${h.snippet}${h.snippet.length >= 60 ? '...' : ''}"</div>
+      </div>
+      <div class="history-time">${h.time}</div>
+    </div>`
+  ).join('');
+}
+
+function reloadHistory(i) {
+  renderReport(history[i].report, history[i].snippet);
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+async function copyReport() {
+  const cond = document.getElementById('reportCondition').textContent;
+  const forecast = document.getElementById('reportForecast').textContent;
+  const advisory = document.getElementById('reportAdvisory').textContent;
+  const text = `🌤 Soul Weather Report\nCondition: ${cond}\n\n${forecast}\n\nAdvisory: ${advisory}\n\n— Soul Weather Station`;
+  try {
+    await navigator.clipboard.writeText(text);
+    const btn = event.target;
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy Report', 2000);
+  } catch {}
+}
+
+/* ── STAR FIELD ── */
+(function() {
+  const canvas = document.getElementById('stars');
+  const ctx = canvas.getContext('2d');
+  let W, H, stars = [];
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function seed() {
+    stars = Array.from({ length: 180 }, () => ({
+      x: Math.random() * W,
+      y: Math.random() * H,
+      r: Math.random() * 1.2 + 0.2,
+      a: Math.random(),
+      da: (Math.random() - 0.5) * 0.003
+    }));
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    stars.forEach(s => {
+      s.a = Math.max(0.1, Math.min(1, s.a + s.da));
+      if (s.a <= 0.1 || s.a >= 1) s.da *= -1;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(200,220,255,${s.a * 0.6})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', () => { resize(); seed(); });
+  resize(); seed(); draw();
+})();
+
+/* init */
+renderHistory();
+</script>
+</body>
+</html>
